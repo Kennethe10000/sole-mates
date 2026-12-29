@@ -1,18 +1,24 @@
 # Sole Mates: project state
 
 Couples games app. Two phones, one turn at a time, played over text. Everything is pixel art.
-Static site, no build step, no server. Hosted on GitHub Pages, added to the iPhone Home Screen.
+Static site, no build step, no server of our own. Live at https://kennethe10000.github.io/sole-mates/ (GitHub Pages, main branch).
 
 ## How it works
 - `index.html` holds the whole app: scene, sprites, music, games.
 - A turn lives in the link after `#`: `game-seed-name0-sock0-name1-sock1-data`. See `pack` / `unpack`.
 - `BASE` stays empty here, so turn links use whatever address the page is on.
+- Songs are generated in code: `SONGS` lists them, `STY` holds the drum, bass and lead patterns.
+  Add new songs at the END of `SONGS` only, because turn links store a song by its position.
+- Live play: Tap Together shows a 5 letter code. PeerJS (`peerjs.min.js`, v1.5.4) connects the two phones directly,
+  using the free PeerJS cloud server to find each other. The host is the left side and picks the song.
+  Phones compare clocks (ping/pong), then start at the same moment. Each tap is sent as an offset from the beat,
+  so internet lag does not affect the score. Code is in the `N` object. Text turns still work as before.
 - `sw.js` is network first, so pushes show up on the next open.
 
 ## Games
 | # | Game | Status |
 |---|---|---|
-| 1 | Tap Together (tap to the beat) | Built, needs a real iPhone timing test |
+| 1 | Tap Together (tap to the beat) | Built, live play by code or turns by text. Live play needs a test on two real phones |
 | 2 | Bowling | Not started |
 | 3 | Pan flipping | Not started |
 | 4 | Race car racing | Not started |

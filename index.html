@@ -50,6 +50,7 @@ input{width:100%;padding:0 12px;border:3px solid var(--mid);background:var(--nig
 .lv button{background:none}.lv [aria-pressed=true]{background:var(--cream);color:var(--deep);font-weight:800}
 .song{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 14px;background:var(--mid);text-align:left}
 .song b{font:700 20px/1.1 "Pixelify Sans",monospace}.song span{font-size:14px;color:var(--soft)}
+.songs{display:grid;grid-template-columns:1fr 1fr;gap:8px}.songs .song{display:grid;justify-content:start;gap:2px;padding:8px 12px;min-height:58px}
 .split{display:grid;grid-template-columns:1fr auto;gap:8px}
 .opts{display:grid;gap:10px}.opts button{background:var(--mid);min-height:58px;font-size:18px;font-weight:800;padding:8px 14px}
 .dots{display:flex;gap:6px}.dots i{flex:1;height:8px;border-radius:4px;background:var(--mid)}.dots .on{background:var(--gold)}
@@ -62,6 +63,8 @@ input{width:100%;padding:0 12px;border:3px solid var(--mid);background:var(--nig
 #bd i{aspect-ratio:1;margin:7%;border-radius:50%;background:var(--deep)}
 #bd .a,#bd .b{background:radial-gradient(circle at 38% 38%,var(--deep) 7%,transparent 8%),radial-gradient(circle at 62% 38%,var(--deep) 7%,transparent 8%),radial-gradient(circle at 38% 62%,var(--deep) 7%,transparent 8%),radial-gradient(circle at 62% 62%,var(--deep) 7%,transparent 8%),radial-gradient(circle,var(--k) 46%,var(--e) 47%)}
 #bd .a{--k:#ff7a6b;--e:#c9473f}#bd .b{--k:#6fe0c8;--e:#2f9c8b}#bd .w{outline:3px solid var(--gold)}
+.code{font:700 clamp(44px,14vw,60px)/1 "Pixelify Sans",monospace;letter-spacing:.12em;color:var(--gold);text-align:center;background:var(--night);border-radius:8px;padding:14px 0 14px .12em;min-height:88px;user-select:text;-webkit-user-select:text}
+#jc{text-transform:uppercase;letter-spacing:.2em;font-weight:800;font-size:20px}
 #link{font-size:16px;color:var(--soft)}
 </style>
 <main id="menu"><h1 class="out">Sole Mates</h1><section id="panel" aria-live="polite"></section></main>
@@ -86,6 +89,7 @@ input{width:100%;padding:0 12px;border:3px solid var(--mid);background:var(--nig
   <div id="streak" class="px out"></div>
   <div class="nm px out" id="l0" style="color:var(--rose)"></div><div class="nm px out" id="l1" style="color:var(--mint)"></div>
 </div>
+<script src="peerjs.min.js"></script>
 <script>
 {
 const BASE='';
@@ -188,7 +192,20 @@ const audio=()=>{mode('playback');if(!ac)ac=new AC();ac.resume();return ac};
 const SONGS=[
  {name:'Laundry Day',bpm:100,bars:16,root:53,prog:[[0,4,7,11],[9,12,16,19],[2,5,9,12],[7,11,14,17]],feel:'funk',seed:11,note:'Bouncy'},
  {name:'Slow Spin',bpm:80,bars:12,root:50,prog:[[0,3,7,10],[8,12,15,19],[3,7,10,14],[10,14,17,20]],feel:'slow',seed:5,note:'Slow and cozy'},
- {name:'Static Cling',bpm:126,bars:20,root:57,prog:[[0,3,7,12],[8,12,15,20],[3,7,10,15],[10,14,17,22]],feel:'house',seed:23,note:'Fast'}];
+ {name:'Static Cling',bpm:126,bars:20,root:57,prog:[[0,3,7,12],[8,12,15,20],[3,7,10,15],[10,14,17,22]],feel:'house',seed:23,note:'Fast'},
+ /* add new songs at the end only: links store the song by its position in this list */
+ {name:'Dryer Dembow',bpm:94,bars:16,root:57,prog:[[0,3,7,12],[8,12,15,20],[3,7,10,15],[10,14,17,22]],feel:'reggaeton',seed:31,note:'Reggaeton'},
+ {name:'Missing Sock',bpm:140,bars:20,root:53,prog:[[0,3,7,12],[0,3,7,12],[8,12,15,20],[7,11,14,19]],feel:'trap',seed:47,note:'Trap'},
+ {name:'Neon Thread',bpm:112,bars:16,root:52,prog:[[0,3,7,14],[8,12,15,19],[3,7,10,14],[10,14,17,21]],feel:'synthwave',seed:58,note:'Synthwave'},
+ {name:'Dos Medias',bpm:124,bars:20,root:57,prog:[[0,3,7,12],[5,8,12,17],[10,14,17,22],[7,11,14,19]],feel:'bachata',seed:64,note:'Bachata'},
+ {name:'Button Bounce',bpm:138,bars:20,root:60,prog:[[0,4,7,12],[7,11,14,19],[9,12,16,21],[5,9,12,17]],feel:'chip',seed:79,note:'8-bit arcade'}];
+/* 16 steps to a bar: k kick, s snare, h hat, b bass, c chords, l lead */
+const STY={
+ reggaeton:{k:'x...x...x...x...',s:'...x..x....x..x.',h:'x.x.x.x.x.x.x.x.',b:'x..x..x.x..x..x.',c:'..x...x...x...x.',l:'x..x..x...x.x...',bass:['triangle',900,.55],chord:['sawtooth',1500,.05,.18],lead:['square',1800,.09]},
+ trap:{k:'x.....x...x.....',s:'........x.......',h:'x.x.x.x.x.x.xxxx',b:'x.....x...x.....',c:'x...............',l:'x.....x.....x...',bass:['sine',900,.75],chord:['triangle',1400,.08,3.6],lead:['triangle',2600,.16]},
+ synthwave:{k:'x...x...x...x...',s:'....x.......x...',h:'..x...x...x...x.',b:'x.x.x.x.x.x.x.x.',c:'x...............',l:'x...x.x...x.x...',bass:['sawtooth',700,.32],chord:['sawtooth',900,.05,3.7],lead:['sawtooth',2400,.08]},
+ bachata:{k:'x.......x.......',s:'............x...',h:'x.xxx.xxx.xxx.xx',b:'x.....x.x...x...',c:'....x.......x...',l:'x.x.x.xxx.x.x.x.',bass:['triangle',800,.6],chord:['triangle',2400,.06,.3],lead:['triangle',3600,.17]},
+ chip:{k:'x.......x.x.....',s:'....x.......x...',h:'x.x.x.x.x.x.x.x.',b:'x.x.x.x.x.x.x.x.',c:'................',l:'x.x.x.x.x.x.x.x.',bass:['triangle',2000,.45],chord:['square',2000,.05,.1],lead:['square',5000,.07],arp:1}};
 const hz=m=>440*2**((m-69)/12);
 async function synth(o){
   if(o.buf)return o.buf;
@@ -200,7 +217,18 @@ async function synth(o){
   const kick=t=>{const q=x.createOscillator();q.frequency.setValueAtTime(150,t);q.frequency.exponentialRampToValueAtTime(45,t+.12);q.connect(env(t,.002,.28,.95));q.start(t);q.stop(t+.35)};
   const noise=(t,d,v,hp)=>{const q=x.createBufferSource(),f=x.createBiquadFilter();q.buffer=nb;f.type='highpass';f.frequency.value=hp;q.connect(f);f.connect(env(t,.001,d,v));q.start(t,r()*.5,d+.05)};
   const scale=o.feel=='funk'?[0,2,4,7,9,12,14]:[0,3,5,7,10,12,15],riff=[0,1].map(()=>Array.from({length:8},()=>r()<.62?scale[r()*7|0]:null));
-  for(let B=0;B<o.bars;B++){
+  const sy=STY[o.feel],st=b/4;
+  if(sy){const sc=o.prog[0][1]==4?[0,2,4,7,9,12,14]:[0,3,5,7,10,12,15],mel=[0,1].map(()=>Array.from({length:16},()=>sc[r()*7|0]));
+    for(let B=0;B<o.bars;B++){const ch=o.prog[B%4],full=B>=2&&B<o.bars-1,bn=o.root-24+ch[0]%12,on=(p,i)=>sy[p][i]=='x';
+      for(let i=0;i<16;i++){const t=(B*16+i)*st,beat=i%4==0;
+        if(on('k',i))kick(t);
+        if(on('s',i)){noise(t,.13,.36,1500);tone(t,57,.09,.22,'triangle',1600)}
+        if(on('h',i))noise(t,.04,beat?.2:.12,7500);
+        if(on('b',i)){const n=sy.b.indexOf('x',i+1);tone(t,bn,((n<0?16:n)-i)*st*.9,sy.bass[2],sy.bass[0],sy.bass[1])}
+        if(on('c',i))ch.forEach(n=>tone(t,o.root+n,sy.chord[3]*b,sy.chord[2],sy.chord[0],sy.chord[1],.01));
+        if(sy.arp&&B%2)tone(t,o.root+12+ch[i%4],st*.8,.045,'square',4000);
+        if(full&&on('l',i)&&(!sy.arp||r()<.75))tone(t,o.root+12+(beat?ch[(i/4)%4]:mel[(B>>1)%2][i]),st*(sy.arp?1.2:2.6),sy.lead[2],sy.lead[0],sy.lead[1])}}
+  }else for(let B=0;B<o.bars;B++){
     const ch=o.prog[B%4],T=B*4*b,full=B>=2&&B<o.bars-1,sw=o.feel=='house'?0:b*.06;
     for(let i=0;i<4;i++){const t=T+i*b;
       if(o.feel=='house'||i%2==0)kick(t);
@@ -212,7 +240,11 @@ async function synth(o){
     if(full||B%4==3)riff[(B>>1)%2].forEach((n,i)=>{if(n!=null)tone(T+i*b/2+(i%2?sw:0),o.root+12+n,b*.55,.15,o.feel=='house'?'square':'triangle',2600)})
   }
   tone(o.bars*4*b,o.root-24,1.6,.5,'triangle',900);o.prog[0].forEach(n=>tone(o.bars*4*b,o.root+n,1.8,.12,'triangle',2000));
-  return o.buf=await new Promise((ok,no)=>{x.oncomplete=e=>ok(e.renderedBuffer);const p=x.startRendering();if(p&&p.catch)p.catch(no)})
+  const buf=await new Promise((ok,no)=>{x.oncomplete=e=>ok(e.renderedBuffer);const p=x.startRendering();if(p&&p.catch)p.catch(no)});
+  /* same loudness for every song */
+  const ds=[0,1].map(c=>buf.getChannelData(c));let q=0,pk=0;for(const v of ds[0]){q+=v*v;pk=Math.max(pk,Math.abs(v))}
+  const gn=Math.min(.17/Math.sqrt(q/ds[0].length||1),.97/(pk||1));for(const d of ds)for(let i=0;i<d.length;i++)d[i]*=gn;
+  return o.buf=buf
 }
 
 /* ---------- charts ---------- */
@@ -258,12 +290,13 @@ const art={
 const GAMES={t:['Tap Together','Tap your side to the beat','--p:var(--rose)'],d:['Button Drop','Line up four before they do','--p:var(--mint)'],b:['Same Brain','Pick this or that, see if you match','--p:var(--gold)'],k:['Know Me','Can they guess your answers?','--p:var(--cream)']};
 
 function menu(note){
+  leave();
   dress(S.sock,(S.sock+1)%LOOK.length);
   view(`<div class="me"><input id="name" maxlength="12" placeholder="Your name" aria-label="Your name" autocomplete="off" value="${esc(S.name)}"><button id="sk" aria-label="Change your sock"></button></div>
   <div class="tiles">${Object.entries(GAMES).map(([k,[a,b,c]])=>`<button id="g${k}" style="${c}"><svg viewBox="0 0 12 10" shape-rendering="crispEdges" aria-hidden="true">${art[k]}</svg><b>${a}</b><span>${b}</span></button>`).join('')}</div>
   <div class="split"><input id="paste" placeholder="Got a turn? Paste the link" aria-label="Paste a turn link" autocomplete="off"><button class="gold" id="open">Open</button></div>
   <p id="note" style="font-size:14px">${note||'Play your turn, then text the link. They play theirs and text it back.'}</p>`,
-  {gt:()=>songs(),gd:()=>drop(mk('d',[''])),gb:()=>quiz(mk('b',['']),0),gk:()=>quiz(mk('k',['']),0),
+  {gt:()=>lobby(),gd:()=>drop(mk('d',[''])),gb:()=>quiz(mk('b',['']),0),gk:()=>quiz(mk('k',['']),0),
    sk:()=>{S.sock=(S.sock+1)%LOOK.length;save();dress(S.sock,(S.sock+1)%LOOK.length);face();press[0]=now()},
    open:()=>{const t=unpack($('paste').value);t?route(t):$('note').textContent='That link has no turn in it. Copy the whole link from your texts.'}});
   const face=()=>{const b=$('sk'),k=sock(S.sock,false,0);b.textContent='';k.style.cssText='width:35px;height:40px;image-rendering:pixelated';b.append(k)};face();
@@ -281,6 +314,7 @@ const canShare=!!navigator.share&&!BASE;
 const again=(k)=>({t:()=>songs(),d:()=>drop(mk('d',[''])),b:()=>quiz(mk('b',['']),0),k:()=>quiz(mk('k',['']),0)})[k];
 function result(t,html,fresh){
   dress(t.s[0],t.s[1]);const go=()=>again(t.k)();
+  if(N.conn)return burst(cx,floor()-40,12),view(html+(N.host?`<button class="gold" id="ag">Pick another song</button>`:`<p>${esc(N.name)} picks the next song. Stay here.</p>`)+`<button class="ghost" id="hm">Leave</button>`,{...(N.host?{ag:()=>songs()}:{}),hm:()=>menu()});
   if(fresh)send(t,'You both played!','Text it back so they see how it went.',html);
   else view(html+`<button class="gold" id="ag">Play another round</button><button class="ghost" id="hm">All games</button>`,{ag:go,hm:()=>menu()});
   burst(cx,floor()-40,12)
@@ -336,28 +370,30 @@ const G={st:'menu'};self.game=G;
 const songName=t=>t.d[0]=='a'?unhex(t.d[2])||'a song':(SONGS[+t.d[0]]||SONGS[0]).name;
 function songs(){
   dress(S.sock,(S.sock+1)%LOOK.length);
-  view(`<h2>Pick a song</h2><div class="lv" role="group" aria-label="Difficulty">${LV.map((l,i)=>`<button id="lv${i}" aria-pressed="${i==S.lv}">${l}</button>`).join('')}</div>
-  ${SONGS.map((s,i)=>`<button class="song" id="s${i}"><b>${s.name}</b><span>${s.note}</span></button>`).join('')}
-  <p>Or use any song you both can play in your music app:</p><div class="split"><input id="sn" maxlength="24" placeholder="Song name" aria-label="Song name" autocomplete="off"><button class="gold" id="sa">Play</button></div><button class="ghost" id="hm">All games</button>`,
-  {hm:()=>menu(),sa:()=>startTap(mk('t',['a',S.lv,hex($('sn').value.trim()),'0','0']),0),
-   ...Object.fromEntries(SONGS.map((_,i)=>['s'+i,()=>startTap(mk('t',[i,S.lv,'0','0','0']),0)])),
+  view(`<h2>${N.conn?'Pick a song for you both':'Pick a song'}</h2>${N.conn?`<p>Connected with ${esc(N.name)}</p>`:''}<div class="lv" role="group" aria-label="Difficulty">${LV.map((l,i)=>`<button id="lv${i}" aria-pressed="${i==S.lv}">${l}</button>`).join('')}</div>
+  <div class="songs">${SONGS.map((s,i)=>`<button class="song" id="s${i}"><b>${s.name}</b><span>${s.note}</span></button>`).join('')}</div>
+  ${N.conn?'':`<p>Or use any song you both can play in your music app:</p><div class="split"><input id="sn" maxlength="24" placeholder="Song name" aria-label="Song name" autocomplete="off"><button class="gold" id="sa">Play</button></div>`}<button class="ghost" id="hm">${N.conn?'Leave':'All games'}</button>`,
+  {hm:()=>menu(),...(N.conn?{}:{sa:()=>startTap(mk('t',['a',S.lv,hex($('sn').value.trim()),'0','0']),0)}),
+   ...Object.fromEntries(SONGS.map((_,i)=>['s'+i,()=>N.conn?pick(i):startTap(mk('t',[i,S.lv,'0','0','0']),0)])),
    ...Object.fromEntries(LV.map((_,i)=>['lv'+i,()=>{S.lv=i;save();LV.forEach((_,j)=>$('lv'+j).setAttribute('aria-pressed',j==i))}]))})
 }
 let press=[-9,-9],vis={},parts2,busy=0;
 const now=()=>performance.now()/1000,BEATS=72;
 const hitv=c=>{const v=parseInt(c||'0',36);return v?(v-18)/100:null};
 const score=h=>{let s=0;for(const c of h){const e=hitv(c);if(e!=null)s+=Math.abs(e)<=.07?1:.6}return h.length?Math.round(s/h.length*100):0};
-async function startTap(t,side){
+async function startTap(t,side,net){
   if(busy)return;busy=1;const any=t.d[0]=='a',so=SONGS[+t.d[0]]||SONGS[0],lv=Math.min(2,+t.d[1]||0);
-  if(any){mode('ambient');if(ac)ac.suspend()}else{audio();try{await synth(so)}catch(e){busy=0;return menu('The song would not start. Try again.')}}
-  busy=0;dress(t.s[0],side?t.s[1]:(t.s[0]+1)%LOOK.length);
-  Object.assign(G,{t,side,live:any,lv,streak:0,src:null,taps:[],est:null,per:any?0:60/so.bpm,T0:0,n0:0});parts=[];
+  if(any){mode('ambient');if(ac)ac.suspend()}else{audio();if(!so.buf){view(`<h2>Loading ${so.name}</h2><p>Getting the band ready...</p>`);await new Promise(r=>setTimeout(r,60))}try{await synth(so)}catch(e){busy=0;return menu('The song would not start. Try again.')}}
+  let at=null;if(net){const ses=N.conn;at=await sync();if(at==null||N.conn!=ses){busy=0;return}}
+  busy=0;dress(t.s[0],side||net?t.s[1]:(t.s[0]+1)%LOOK.length);
+  Object.assign(G,{t,side,net:!!net,live:any,lv,streak:0,src:null,taps:[],est:null,per:any?0:60/so.bpm,T0:0,n0:0});parts=[];
   G.notes=chart(grid(any?BEATS:so.bars*4,G.per||.5,t.seed),lv,t.seed);
-  let k=0;for(const n of G.notes)if(n.p!=side)n.g=side?hitv(t.d[3][k++]):0;
-  $('title').textContent=songName(t);$('l'+side).textContent='You';$('l'+(1-side)).textContent=side?t.n[0]:'Them';$('streak').textContent='';$('bar').firstChild.style.transform='scaleX(0)';
+  let k=0;for(const n of G.notes)if(n.p!=side)n.g=net?null:side?hitv(t.d[3][k++]):0;
+  G.notes.forEach((n,i)=>n.k=i);
+  $('title').textContent=songName(t);$('l'+side).textContent='You';$('l'+(1-side)).textContent=net?N.name:side?t.n[0]:'Them';$('streak').textContent='';$('bar').firstChild.style.transform='scaleX(0)';
   $('menu').hidden=true;$('hud').hidden=false;
   if(any){G.st='count';$('big').innerHTML=`Tap the beat<small>Start ${t.d[2]!='0'?esc(songName(t)):'your song'} in your music app, then tap along. 8 taps and the game locks on.</small>`}
-  else{const s=ac.createBufferSource();s.buffer=so.buf;s.connect(ac.destination);G.start=ac.currentTime+2.6;s.start(G.start);G.src=s;G.st='play'}
+  else{const s=ac.createBufferSource();s.buffer=so.buf;s.connect(ac.destination);const d=at==null?2.6:at-now();G.start=ac.currentTime+d;d>0?s.start(G.start):s.start(0,-d);G.src=s;G.st='play'}
   G.dur=(any?BEATS:so.bars*4)
 }
 function lock(){
@@ -383,11 +419,17 @@ function tap(){
   if(!n)return;const err=t-nt(n);n.done=1;n.err=err;const pf=bd<=.07;judge(p,pf?'Perfect':err<0?'Early':'Late');streak(true);
   burst(cx+(p?1:-1)*U*.25,vis.hit||H*.65,pf?5:2,PC[p]);
   if(G.live){G.T0+=err*.1-n.b*err*.006;G.per+=err*.006}
-  if(n.pair&&p&&n.pair){const o=G.notes.find(q=>q.pair==n.pair&&q.p==0);if(o.g!=null&&Math.abs(o.g-err)<=.075){$('big').textContent='In sync!';clearTimeout(G.bt);G.bt=setTimeout(()=>$('big').textContent='',600);burst(cx,(vis.hit||H*.65)-6,9)}}
+  if(G.net)say({k:'hit',i:n.k,e:Math.round(err*100)/100});
+  together(n.pair)
+}
+function together(id){
+  if(!id||!(G.net||G.side))return;const a=G.notes.find(q=>q.pair==id&&q.p==G.side),o=G.notes.find(q=>q.pair==id&&q.p!=G.side);
+  if(a.err!=null&&o.g!=null&&!a.syn){a.syn=1;if(Math.abs(o.g-a.err)<=.075){$('big').textContent='In sync!';clearTimeout(G.bt);G.bt=setTimeout(()=>$('big').textContent='',600);burst(cx,(vis.hit||H*.65)-6,9)}}
 }
 function stop(){try{G.src&&G.src.stop()}catch(e){}G.src=null;G.st='menu'}
 function finish(){
   stop();const t=G.t,h=G.notes.filter(n=>n.p==G.side).map(n=>n.err==null?'0':Math.max(1,Math.min(35,Math.round(n.err*100)+18)).toString(36)).join('');t.d[3+G.side]=h;
+  if(G.net)return ending(h);
   if(G.side)tapResult(t,1);else send(t,`You hit ${score(h)}%`,'Text it over. They play the right side along with your taps.')
 }
 function tapResult(t,fresh){
@@ -395,6 +437,84 @@ function tapResult(t,fresh){
   for(const n of N){const e=hitv(h[n.p][i[n.p]++]);if(n.pair)(P[n.pair]??=[])[n.p]=e}
   const ps=Object.values(P),sy=ps.length?Math.round(ps.filter(([a,b])=>a!=null&&b!=null&&Math.abs(a-b)<=.075).length/ps.length*100):0;
   result(t,`<div><div class="num">${sy}% in sync</div><p>of the notes you shared in ${esc(songName(t))}</p></div>${[0,1].map(p=>`<div class="bar"><span>${them(t,p)}</span><div><i style="width:${score(h[p])}%;background:${PC[p]}"></i></div><b>${score(h[p])}%</b></div>`).join('')}`,fresh)
+}
+
+/* ---------- live play: a 5 letter code connects two phones directly (PeerJS) ---------- */
+/* both phones play the same song from the same moment and send each other their taps */
+const N={peer:null,conn:null,host:false,code:'',name:'',sock:1,off:0,rtt:9,seen:0};
+const ABC='ABCDEFGHJKMNPQRSTUVWXYZ',ROOM='solemates-v1-';
+const say=m=>{try{N.conn&&N.conn.open&&N.conn.send(m)}catch(e){}};
+function leave(){
+  if(N.conn||N.peer){say({k:'bye'});clearInterval(N.beat);const p=N.peer;N.go&&N.go(null);Object.assign(N,{peer:null,conn:null,host:false,code:'',go:null,theirs:null});if(p)setTimeout(()=>p.destroy(),200)}}
+function lobby(fill){
+  leave();dress(S.sock,(S.sock+1)%LOOK.length);
+  view(`<h2>Play at the same time</h2><p>Your code. They open Tap Together and type it in. Come back to this screen and keep it open.</p><div class="code" id="code">.....</div><button class="gold" id="sc" disabled>Send them the code</button>
+  <p>Got a code from them?</p><div class="split"><input id="jc" maxlength="5" placeholder="Code" aria-label="Their code" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(fill||'')}"><button class="gold" id="jn">Join</button></div>
+  <p id="ns" role="status"></p><button class="ghost" id="tx">Take turns over text instead</button><button class="ghost" id="hm">All games</button>`,
+  {hm:()=>menu(),tx:()=>{leave();songs()},jn:()=>join5(),sc:async()=>{const url=home0()+'#join-'+N.code.toLowerCase();
+    if(canShare)try{return await navigator.share({text:'Play Sole Mates with me! Code: '+N.code,url})}catch(e){if(e.name=='AbortError')return}
+    try{await navigator.clipboard.writeText(url);$('sc').textContent='Link copied'}catch(e){$('ns').textContent='Just tell them the code: '+N.code}}});
+  open5()
+}
+const status=s=>{const e=$('ns');if(e)e.textContent=s};
+function open5(){
+  if(!self.Peer)return status('Live play could not load. Check your internet and try again.');
+  const code=Array.from(crypto.getRandomValues(new Uint32Array(5)),v=>ABC[v%ABC.length]).join(''),p=N.peer=new Peer(ROOM+code,self.PEER_OPTS||{});
+  p.on('open',()=>{if(N.peer!=p)return;N.code=code;if($('code')){$('code').textContent=code;$('sc').disabled=false}});
+  p.on('connection',c=>{if(N.peer!=p||N.conn){c.on('open',()=>c.close());return}c.on('open',()=>link(c,true))});
+  p.on('disconnected',()=>{if(N.peer==p&&!p.destroyed)setTimeout(()=>{try{N.peer==p&&p.reconnect()}catch(e){}},1500)});
+  p.on('error',e=>{if(N.peer!=p||N.conn)return;
+    if(e.type=='unavailable-id'){p.destroy();return open5()}
+    clearTimeout(N.wait);if($('jn'))$('jn').disabled=false;
+    status(e.type=='peer-unavailable'?'Nobody has that code open. Check the letters, and make sure they are still on this screen.':'Could not reach the game server. Check your internet and try again.')})
+}
+document.addEventListener('visibilitychange',()=>{const p=N.peer;if(!document.hidden&&p&&!N.conn&&p.disconnected&&!p.destroyed)try{p.reconnect()}catch(e){}});
+function join5(){
+  const c=$('jc').value.trim().toUpperCase();audio();
+  if(!/^[A-Z]{5}$/.test(c))return status('The code is 5 letters.');
+  if(c==N.code)return status('That is your own code. Type theirs.');
+  if(!N.peer||!N.peer.open)return status('Still connecting. Try again in a second.');
+  status('Joining '+c+'...');$('jn').disabled=true;const p=N.peer,k=p.connect(ROOM+c,{reliable:true,serialization:'json'});
+  k.on('open',()=>{clearTimeout(N.wait);if(N.peer==p&&!N.conn)link(k,false)});
+  N.wait=setTimeout(()=>{if(N.peer==p&&!N.conn){k.close();if($('jn'))$('jn').disabled=false;status('Could not connect the two phones. Try again, or put one or both on Wi-Fi.')}},15000)
+}
+function link(c,host){
+  Object.assign(N,{conn:c,host,rtt:9,off:0,seen:now(),name:'Them',theirs:null});
+  c.on('data',m=>{if(N.conn==c&&m&&typeof m=='object'){N.seen=now();hear(m)}});
+  c.on('close',()=>N.conn==c&&gone());
+  say({k:'hi',n:S.name,s:S.sock});
+  let i=0;const ping=()=>say({k:'ping',a:now()});for(;i<8;i++)setTimeout(ping,i*120);
+  clearInterval(N.beat);N.beat=setInterval(()=>{ping();if(now()-N.seen>9)gone()},1500)
+}
+function gone(){const n=N.name;stop();N.conn=null;menu(esc(n)+' left the game.')}
+function hear(m){
+  if(m.k=='ping')return say({k:'pong',a:m.a,b:now()});
+  if(m.k=='pong'){const t=now(),d=t-m.a;if(d>=0&&d<N.rtt&&isFinite(m.b)){N.rtt=d;N.off=m.b-(m.a+t)/2}return}
+  if(m.k=='bye')return gone();
+  if(m.k=='hi'){N.name=String(m.n||'').slice(0,12)||'Them';N.sock=(m.s|0)%LOOK.length;if(N.sock<0)N.sock=0;if(N.sock==S.sock&&N.host)N.sock=(N.sock+1)%LOOK.length;
+    return N.host?songs():view(`<h2>Connected!</h2><p>${esc(N.name)} is picking a song. It starts by itself, so stay on this screen.</p><button class="ghost" id="hm">Leave</button>`,{hm:()=>menu()})}
+  if(m.k=='song'&&!N.host&&SONGS[m.i]){N.theirs=null;N.ok=false;stop();busy=0;return startTap(round(m.i,m.lv,m.seed),1,1)}
+  if(m.k=='ready'){N.ok=true;return launch()}
+  if(m.k=='go'&&!N.host&&N.go&&isFinite(m.at)){const f=N.go;N.go=null;return f(m.at-N.off)}
+  if(m.k=='hit'&&G.net&&G.st=='play'){const n=G.notes[m.i];if(n&&n.p!=G.side&&n.g==null&&isFinite(m.e)){n.g=Math.max(-.17,Math.min(.17,m.e));judge(n.p,Math.abs(n.g)<=.07?'Perfect':n.g<0?'Early':'Late');together(n.pair)}return}
+  if(m.k=='end'){N.theirs=String(m.h).replace(/[^0-9a-z]/g,'').slice(0,400);if(N.done)N.done()}
+}
+/* the host is always on the left */
+function round(i,lv,seed){
+  const mine=[S.name||'You',S.sock],other=[N.name,N.sock==S.sock?(S.sock+1)%LOOK.length:N.sock],[a,b]=N.host?[mine,other]:[other,mine];
+  return{k:'t',seed:seed>>>0||1,n:[a[0],b[0]],s:[a[1],b[1]],d:[i,Math.max(0,Math.min(2,lv|0)),'0','0','0']}}
+function pick(i){if(busy)return;const seed=(Math.random()*1e6|0)+1;N.theirs=null;N.ok=false;say({k:'song',i,lv:S.lv,seed});startTap(round(i,S.lv,seed),0,1)}
+/* resolves to the moment, on this phone's own clock, when the song starts */
+function sync(){
+  view(`<h2>Get ready</h2><p>Waiting for ${esc(N.name)} to load the song...</p><button class="ghost" id="hm">Leave</button>`,{hm:()=>menu()});
+  return new Promise(ok=>{N.go=ok;N.host?(N.set=true,launch()):say({k:'ready'})})}
+function launch(){if(N.host&&N.set&&N.ok&&N.go){const at=now()+3.4,f=N.go;N.go=null;N.set=N.ok=false;say({k:'go',at});f(at)}}
+function ending(h){
+  say({k:'end',h});const t=G.t,ses=N.conn;let over=false;
+  view(`<h2>Nice!</h2><p>Adding up both scores...</p>`);
+  const show=()=>{if(over||N.conn!=ses||G.t!=t)return;over=true;N.done=null;
+    t.d[4-G.side]=N.theirs||G.notes.filter(n=>n.p!=G.side).map(n=>n.g==null?'0':Math.max(1,Math.min(35,Math.round(n.g*100)+18)).toString(36)).join('');tapResult(t)};
+  N.done=show;if(N.theirs)show();else setTimeout(show,5000)
 }
 
 /* ---------- frame ---------- */
@@ -406,7 +526,7 @@ function frame(){
     $('bar').firstChild.style.transform=`scaleX(${Math.max(0,Math.min(1,beat/G.dur))})`;
     if(!G.live){if(t<-.2)$('big').textContent=t<-1.7?'Ready':t<-.9?'Set':'Go!';else if(t<.1)$('big').textContent=''}
     for(const n of G.notes){const dd=t-nt(n);if(n.done)continue;
-      if(n.p!=G.side){if(n.g!=null&&dd>=n.g){n.done=1;press[n.p]=p;burst(cx+(n.p?1:-1)*U*.25,vis.hit||H*.65,2,PC[n.p])}else if(dd>.2)n.done=2}
+      if(n.p!=G.side){if(n.g!=null&&dd>=n.g){n.done=1;press[n.p]=p;burst(cx+(n.p?1:-1)*U*.25,vis.hit||H*.65,2,PC[n.p])}else if(dd>(G.net?1.5:.2))n.done=2}
       else if(dd>.17){n.done=2;judge(n.p,'Miss');streak(false)}}
     if(beat>G.dur+1.5){finish()}
   }
@@ -428,8 +548,10 @@ for(const n of['touchstart','touchmove'])cv.addEventListener(n,e=>e.preventDefau
 addEventListener('keydown',e=>{if(!e.repeat&&e.key==' '&&G.st!='menu'){e.preventDefault();tap()}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&G.st=='play'&&!G.live){stop();menu('That round stopped because you left the game.')}});
 $('quit').onclick=()=>{stop();menu()};
-const boot=()=>{const t=location.hash.length>8&&unpack(location.hash);stop();t?route(t):menu()};
-Object.assign(G,{tap,clock,nt,unpack,pack});
+addEventListener('pagehide',()=>say({k:'bye'}));
+const boot=()=>{const j=/^#join-([a-z]{5})$/i.exec(location.hash);if(j){stop();return lobby(j[1].toUpperCase())}
+  const t=location.hash.length>8&&unpack(location.hash);stop();t?route(t):menu()};
+Object.assign(G,{tap,clock,nt,unpack,pack,synth,SONGS,N});
 addEventListener('hashchange',boot);addEventListener('resize',size);size();boot();frame();
 if('serviceWorker' in navigator&&location.protocol=='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
