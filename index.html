@@ -97,7 +97,7 @@ const $=i=>document.getElementById(i), cv=$('c'), g=cv.getContext('2d');
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const C={out:'#081c2a',cream:'#fff1d6',rose:'#ff7a6b',mint:'#6fe0c8',gold:'#ffc94d'},PC=[C.rose,C.mint];
-const S={name:'',sock:0,lv:1,sent:[]};
+const S={name:'',sock:0,lv:1,bot:1,sent:[]};
 try{Object.assign(S,JSON.parse(localStorage.getItem('solemates2')||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem('solemates2',JSON.stringify(S))}catch(e){}};
 const rng=seed=>()=>{seed=Math.imul(seed,1664525)+1013904223>>>0;return seed/4294967296};
@@ -312,10 +312,11 @@ function send(t,head,sub,extra=''){
 /* the claude.ai viewer blocks the share sheet; on your own site it opens Messages directly */
 const canShare=!!navigator.share&&!BASE;
 const again=(k)=>({t:()=>songs(),d:()=>drop(mk('d',[''])),b:()=>quiz(mk('b',['']),0),k:()=>quiz(mk('k',['']),0)})[k];
-function result(t,html,fresh){
+function result(t,html,fresh,bot){
   dress(t.s[0],t.s[1]);const go=()=>again(t.k)();
   if(N.conn)return burst(cx,floor()-40,12),view(html+(N.host?`<button class="gold" id="ag">Pick another song</button>`:`<p>${esc(N.name)} picks the next song. Stay here.</p>`)+`<button class="ghost" id="hm">Leave</button>`,{...(N.host?{ag:()=>songs()}:{}),hm:()=>menu()});
-  if(fresh)send(t,'You both played!','Text it back so they see how it went.',html);
+  if(bot)view(html+`<button class="gold" id="ag">Play the bot again</button><button class="ghost" id="hm">All games</button>`,{ag:()=>songs(true),hm:()=>menu()});
+  else if(fresh)send(t,'You both played!','Text it back so they see how it went.',html);
   else view(html+`<button class="gold" id="ag">Play another round</button><button class="ghost" id="hm">All games</button>`,{ag:go,hm:()=>menu()});
   burst(cx,floor()-40,12)
 }
@@ -366,31 +367,36 @@ function drop(t,put){
 
 /* ---------- Tap Together: data = song, level, songNameHex, hits0, hits1 ---------- */
 const LV=['Easy','Medium','Hard'],AP=[1.9,1.55,1.3];
-const G={st:'menu'};self.game=G;
+/* solo play: [name, chance to miss, timing spread in seconds]. G.bot is the skill during a bot round, null otherwise */
+const BOT=[['Chill',.2,.09],['Good',.08,.05],['Pro',.02,.02]];
+const botHit=k=>{const[,miss,sd]=BOT[k];if(Math.random()<miss)return null;const e=sd*Math.sqrt(-2*Math.log(1-Math.random()))*Math.cos(2*Math.PI*Math.random());return Math.max(-.17,Math.min(.17,Math.round(e*100)/100))};
+function playBot(i){const t=mk('t',[i,S.lv,'0','0','0']);t.n=[S.name||'You','Bot'];t.s[1]=(S.sock+1)%LOOK.length;startTap(t,0,0,BOT[S.bot]?S.bot:1)}
+const G={st:'menu',bot:null};self.game=G;
 const songName=t=>t.d[0]=='a'?unhex(t.d[2])||'a song':(SONGS[+t.d[0]]||SONGS[0]).name;
-function songs(){
+function songs(bot){
   dress(S.sock,(S.sock+1)%LOOK.length);
-  view(`<h2>${N.conn?'Pick a song for you both':'Pick a song'}</h2>${N.conn?`<p>Connected with ${esc(N.name)}</p>`:''}<div class="lv" role="group" aria-label="Difficulty">${LV.map((l,i)=>`<button id="lv${i}" aria-pressed="${i==S.lv}">${l}</button>`).join('')}</div>
+  view(`<h2>${N.conn?'Pick a song for you both':bot?'Play a bot':'Pick a song'}</h2>${N.conn?`<p>Connected with ${esc(N.name)}</p>`:''}${bot?`<p>Bot skill</p><div class="lv" role="group" aria-label="Bot skill">${BOT.map(([l],i)=>`<button id="bs${i}" aria-pressed="${i==S.bot}">${l}</button>`).join('')}</div><p>Song difficulty</p>`:''}<div class="lv" role="group" aria-label="Difficulty">${LV.map((l,i)=>`<button id="lv${i}" aria-pressed="${i==S.lv}">${l}</button>`).join('')}</div>
   <div class="songs">${SONGS.map((s,i)=>`<button class="song" id="s${i}"><b>${s.name}</b><span>${s.note}</span></button>`).join('')}</div>
-  ${N.conn?'':`<p>Or use any song you both can play in your music app:</p><div class="split"><input id="sn" maxlength="24" placeholder="Song name" aria-label="Song name" autocomplete="off"><button class="gold" id="sa">Play</button></div>`}<button class="ghost" id="hm">${N.conn?'Leave':'All games'}</button>`,
-  {hm:()=>menu(),...(N.conn?{}:{sa:()=>startTap(mk('t',['a',S.lv,hex($('sn').value.trim()),'0','0']),0)}),
-   ...Object.fromEntries(SONGS.map((_,i)=>['s'+i,()=>N.conn?pick(i):startTap(mk('t',[i,S.lv,'0','0','0']),0)])),
-   ...Object.fromEntries(LV.map((_,i)=>['lv'+i,()=>{S.lv=i;save();LV.forEach((_,j)=>$('lv'+j).setAttribute('aria-pressed',j==i))}]))})
+  ${N.conn||bot?'':`<p>Or use any song you both can play in your music app:</p><div class="split"><input id="sn" maxlength="24" placeholder="Song name" aria-label="Song name" autocomplete="off"><button class="gold" id="sa">Play</button></div>`}<button class="ghost" id="hm">${N.conn?'Leave':'All games'}</button>`,
+  {hm:()=>menu(),...(N.conn||bot?{}:{sa:()=>startTap(mk('t',['a',S.lv,hex($('sn').value.trim()),'0','0']),0)}),
+   ...Object.fromEntries(SONGS.map((_,i)=>['s'+i,()=>N.conn?pick(i):bot?playBot(i):startTap(mk('t',[i,S.lv,'0','0','0']),0)])),
+   ...Object.fromEntries(LV.map((_,i)=>['lv'+i,()=>{S.lv=i;save();LV.forEach((_,j)=>$('lv'+j).setAttribute('aria-pressed',j==i))}])),
+   ...(bot?Object.fromEntries(BOT.map((_,i)=>['bs'+i,()=>{S.bot=i;save();BOT.forEach((_,j)=>$('bs'+j).setAttribute('aria-pressed',j==i))}])):{})})
 }
 let press=[-9,-9],vis={},parts2,busy=0;
 const now=()=>performance.now()/1000,BEATS=72;
 const hitv=c=>{const v=parseInt(c||'0',36);return v?(v-18)/100:null};
 const score=h=>{let s=0;for(const c of h){const e=hitv(c);if(e!=null)s+=Math.abs(e)<=.07?1:.6}return h.length?Math.round(s/h.length*100):0};
-async function startTap(t,side,net){
+async function startTap(t,side,net,bot=null){
   if(busy)return;busy=1;const any=t.d[0]=='a',so=SONGS[+t.d[0]]||SONGS[0],lv=Math.min(2,+t.d[1]||0);
   if(any){mode('ambient');if(ac)ac.suspend()}else{audio();if(!so.buf){view(`<h2>Loading ${so.name}</h2><p>Getting the band ready...</p>`);await new Promise(r=>setTimeout(r,60))}try{await synth(so)}catch(e){busy=0;return menu('The song would not start. Try again.')}}
   let at=null;if(net){const ses=N.conn;at=await sync();if(at==null||N.conn!=ses){busy=0;return}}
   busy=0;dress(t.s[0],side||net?t.s[1]:(t.s[0]+1)%LOOK.length);
-  Object.assign(G,{t,side,net:!!net,live:any,lv,streak:0,src:null,taps:[],est:null,per:any?0:60/so.bpm,T0:0,n0:0});parts=[];
+  Object.assign(G,{t,side,bot,net:!!net,live:any,lv,streak:0,src:null,taps:[],est:null,per:any?0:60/so.bpm,T0:0,n0:0});parts=[];
   G.notes=chart(grid(any?BEATS:so.bars*4,G.per||.5,t.seed),lv,t.seed);
-  let k=0;for(const n of G.notes)if(n.p!=side)n.g=net?null:side?hitv(t.d[3][k++]):0;
+  let k=0;for(const n of G.notes)if(n.p!=side)n.g=net?null:side?hitv(t.d[3][k++]):bot!=null?botHit(bot):0;
   G.notes.forEach((n,i)=>n.k=i);
-  $('title').textContent=songName(t);$('l'+side).textContent='You';$('l'+(1-side)).textContent=net?N.name:side?t.n[0]:'Them';$('streak').textContent='';$('bar').firstChild.style.transform='scaleX(0)';
+  $('title').textContent=songName(t);$('l'+side).textContent='You';$('l'+(1-side)).textContent=net?N.name:side?t.n[0]:bot!=null?'Bot':'Them';$('streak').textContent='';$('bar').firstChild.style.transform='scaleX(0)';
   $('menu').hidden=true;$('hud').hidden=false;
   if(any){G.st='count';$('big').innerHTML=`Tap the beat<small>Start ${t.d[2]!='0'?esc(songName(t)):'your song'} in your music app, then tap along. 8 taps and the game locks on.</small>`}
   else{const s=ac.createBufferSource();s.buffer=so.buf;s.connect(ac.destination);const d=at==null?2.6:at-now();G.start=ac.currentTime+d;d>0?s.start(G.start):s.start(0,-d);G.src=s;G.st='play'}
@@ -407,6 +413,7 @@ function clock(){
   G.lp=p;return G.est
 }
 const nt=n=>G.T0+n.b*G.per;
+const word=e=>Math.abs(e)<=.07?'Perfect':e<0?'Early':'Late';
 function judge(p,txt){const e=$('j'+p);e.textContent=txt;e.classList.remove('on');void e.offsetWidth;e.classList.add('on')}
 function streak(ok){G.streak=ok?G.streak+1:0;$('streak').innerHTML=G.streak>1?G.streak+'<small>streak</small>':''}
 function burst(x,y,n,c){if(calm)n=Math.min(n,3);for(let i=0;i<n;i++)parts.push({x,y,vx:(Math.random()-.5)*70,vy:-40-Math.random()*60,l:.9,c:c||[C.rose,C.gold,'#f7a8c4'][i%3],h:!c})}
@@ -423,20 +430,21 @@ function tap(){
   together(n.pair)
 }
 function together(id){
-  if(!id||!(G.net||G.side))return;const a=G.notes.find(q=>q.pair==id&&q.p==G.side),o=G.notes.find(q=>q.pair==id&&q.p!=G.side);
+  if(!id||!(G.net||G.side||G.bot!=null))return;const a=G.notes.find(q=>q.pair==id&&q.p==G.side),o=G.notes.find(q=>q.pair==id&&q.p!=G.side);
   if(a.err!=null&&o.g!=null&&!a.syn){a.syn=1;if(Math.abs(o.g-a.err)<=.075){$('big').textContent='In sync!';clearTimeout(G.bt);G.bt=setTimeout(()=>$('big').textContent='',600);burst(cx,(vis.hit||H*.65)-6,9)}}
 }
-function stop(){try{G.src&&G.src.stop()}catch(e){}G.src=null;G.st='menu'}
+function stop(){try{G.src&&G.src.stop()}catch(e){}G.src=null;G.st='menu';G.bot=null}
 function finish(){
-  stop();const t=G.t,h=G.notes.filter(n=>n.p==G.side).map(n=>n.err==null?'0':Math.max(1,Math.min(35,Math.round(n.err*100)+18)).toString(36)).join('');t.d[3+G.side]=h;
+  const bot=G.bot!=null;stop();const t=G.t,h=G.notes.filter(n=>n.p==G.side).map(n=>n.err==null?'0':Math.max(1,Math.min(35,Math.round(n.err*100)+18)).toString(36)).join('');t.d[3+G.side]=h;
   if(G.net)return ending(h);
+  if(bot){t.d[4]=G.notes.filter(n=>n.p!=G.side).map(n=>n.g==null?'0':Math.max(1,Math.min(35,Math.round(n.g*100)+18)).toString(36)).join('');return tapResult(t,0,1)}
   if(G.side)tapResult(t,1);else send(t,`You hit ${score(h)}%`,'Text it over. They play the right side along with your taps.')
 }
-function tapResult(t,fresh){
+function tapResult(t,fresh,bot){
   const h=[t.d[3],t.d[4]],any=t.d[0]=='a',so=SONGS[+t.d[0]]||SONGS[0],N=chart(grid(any?BEATS:so.bars*4,.5,t.seed),Math.min(2,+t.d[1]||0),t.seed),i=[0,0],P={};
   for(const n of N){const e=hitv(h[n.p][i[n.p]++]);if(n.pair)(P[n.pair]??=[])[n.p]=e}
   const ps=Object.values(P),sy=ps.length?Math.round(ps.filter(([a,b])=>a!=null&&b!=null&&Math.abs(a-b)<=.075).length/ps.length*100):0;
-  result(t,`<div><div class="num">${sy}% in sync</div><p>of the notes you shared in ${esc(songName(t))}</p></div>${[0,1].map(p=>`<div class="bar"><span>${them(t,p)}</span><div><i style="width:${score(h[p])}%;background:${PC[p]}"></i></div><b>${score(h[p])}%</b></div>`).join('')}`,fresh)
+  result(t,`<div><div class="num">${sy}% in sync</div><p>of the notes you shared in ${esc(songName(t))}</p></div>${[0,1].map(p=>`<div class="bar"><span>${them(t,p)}</span><div><i style="width:${score(h[p])}%;background:${PC[p]}"></i></div><b>${score(h[p])}%</b></div>`).join('')}`,fresh,bot)
 }
 
 /* ---------- live play: a 5 letter code connects two phones directly (PeerJS) ---------- */
@@ -449,9 +457,9 @@ function leave(){
 function lobby(fill){
   leave();dress(S.sock,(S.sock+1)%LOOK.length);
   view(`<h2>Play at the same time</h2><p>Your code. They open Tap Together and type it in. Come back to this screen and keep it open.</p><div class="code" id="code">.....</div><button class="gold" id="sc" disabled>Send them the code</button>
-  <p>Got a code from them?</p><div class="split"><input id="jc" maxlength="5" placeholder="Code" aria-label="Their code" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(fill||'')}"><button class="gold" id="jn">Join</button></div>
+  <p>Got a code from them?</p><div class="split"><input id="jc" maxlength="5" placeholder="Code" aria-label="Their code" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(fill||'')}"><button class="gold" id="jn">Join</button></div><button class="ghost" id="bt">Play a bot</button>
   <p id="ns" role="status"></p><button class="ghost" id="tx">Take turns over text instead</button><button class="ghost" id="hm">All games</button>`,
-  {hm:()=>menu(),tx:()=>{leave();songs()},jn:()=>join5(),sc:async()=>{const url=home0()+'#join-'+N.code.toLowerCase();
+  {hm:()=>menu(),bt:()=>{leave();songs(true)},tx:()=>{leave();songs()},jn:()=>join5(),sc:async()=>{const url=home0()+'#join-'+N.code.toLowerCase();
     if(canShare)try{return await navigator.share({text:'Play Sole Mates with me! Code: '+N.code,url})}catch(e){if(e.name=='AbortError')return}
     try{await navigator.clipboard.writeText(url);$('sc').textContent='Link copied'}catch(e){$('ns').textContent='Just tell them the code: '+N.code}}});
   open5()
@@ -526,7 +534,7 @@ function frame(){
     $('bar').firstChild.style.transform=`scaleX(${Math.max(0,Math.min(1,beat/G.dur))})`;
     if(!G.live){if(t<-.2)$('big').textContent=t<-1.7?'Ready':t<-.9?'Set':'Go!';else if(t<.1)$('big').textContent=''}
     for(const n of G.notes){const dd=t-nt(n);if(n.done)continue;
-      if(n.p!=G.side){if(n.g!=null&&dd>=n.g){n.done=1;press[n.p]=p;burst(cx+(n.p?1:-1)*U*.25,vis.hit||H*.65,2,PC[n.p])}else if(dd>(G.net?1.5:.2))n.done=2}
+      if(n.p!=G.side){if(n.g!=null&&dd>=n.g){n.done=1;press[n.p]=p;burst(cx+(n.p?1:-1)*U*.25,vis.hit||H*.65,2,PC[n.p]);if(G.bot!=null)judge(n.p,word(n.g))}else if(dd>(G.net?1.5:.2)){n.done=2;if(G.bot!=null)judge(n.p,'Miss')}}
       else if(dd>.17){n.done=2;judge(n.p,'Miss');streak(false)}}
     if(beat>G.dur+1.5){finish()}
   }

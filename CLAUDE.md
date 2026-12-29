@@ -13,12 +13,14 @@ Static site, no build step, no server of our own. Live at https://kennethe10000.
   using the free PeerJS cloud server to find each other. The host is the left side and picks the song.
   Phones compare clocks (ping/pong), then start at the same moment. Each tap is sent as an offset from the beat,
   so internet lag does not affect the score. Code is in the `N` object. Text turns still work as before.
+- Solo play: "Play a bot" in the Tap Together lobby. The bot is always the right side. `BOT` holds each skill's miss chance and
+  timing spread, `botHit` rolls one note. `G.bot` is the skill during a bot round and null otherwise; `stop()` clears it.
 - `sw.js` is network first, so pushes show up on the next open.
 
 ## Games
 | # | Game | Status |
 |---|---|---|
-| 1 | Tap Together (tap to the beat) | Built, live play by code or turns by text. Live play needs a test on two real phones |
+| 1 | Tap Together (tap to the beat) | Built: live play by code, turns by text, or solo against a bot. Live play needs a test on two real phones |
 | 2 | Bowling | Not started |
 | 3 | Pan flipping | Not started |
 | 4 | Race car racing | Not started |
